@@ -256,3 +256,24 @@ heuristic; no AI service is called. Repeated groups use normalized original text
    pairing or secret is required. Anyone can read corrections and change
    favorite/learned flags. Full prompts stay local; corrections can contain
    sensitive snippets. The local /mobile view uses SQLite, not cloud data.
+
+### Natural phrasing
+
+Both dashboards default to **Natural first**. Choose **Newest first** for
+chronological order or **More natural** in the type filter for suggestions only.
+The collector looks for explicit alternatives in an assistant's English check,
+even if the reply contains no grammar correction. Example:
+
+    English check
+    Original: I agree with you.
+    More natural: I'm with you.
+    Explanation: 这是一种更口语化的表达，适合非正式交流。
+
+Original, correction and explanation are optional. A standalone "More natural:"
+or "更自然：" line is enough. No model calls are made. If an agent gives no
+alternative, the journal does not invent one. Existing grammar cards keep
+their IDs and review history. Suggestions have their own review flags.
+The existing correction field carries the suggested wording; the note prefix
+natural:v1: encodes [correction, explanation] as JSON. No SQL change is needed.
+Only text explicitly included in the English check is eligible for publication;
+the original prompt is never used to fill in a missing public field.
