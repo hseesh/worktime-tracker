@@ -25,6 +25,15 @@
   --pink: #f778ba;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+:root, .exec-project-scroll { scrollbar-width: thin; scrollbar-color: #53647e transparent; }
+@supports selector(::-webkit-scrollbar) {
+  :root, .exec-project-scroll { scrollbar-width: auto; scrollbar-color: auto; }
+  :root::-webkit-scrollbar, .exec-project-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+  :root::-webkit-scrollbar-track, .exec-project-scroll::-webkit-scrollbar-track { background: transparent; }
+  :root::-webkit-scrollbar-button, .exec-project-scroll::-webkit-scrollbar-button { display: none; }
+  :root::-webkit-scrollbar-thumb, .exec-project-scroll::-webkit-scrollbar-thumb { background: #53647e; border-radius: 10px; }
+  :root::-webkit-scrollbar-thumb:hover, .exec-project-scroll::-webkit-scrollbar-thumb:hover { background: #839aca; }
+}
 body {
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
   background: var(--bg);
@@ -976,6 +985,6 @@ var app = Vue.createApp({
 });
 app.mount('#app');
 </script>
-<script src="./english.js?v=public1"></script>
+<script src="./english.js?v=public3"></script>
 </body>
 </html>

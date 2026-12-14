@@ -8,6 +8,15 @@
     <style>
     *{box-sizing:border-box}dialog{background:#111623;color:#e0e6f8;border:1px solid #34405a;
     padding:0;border-radius:18px;width:min(850px,96vw);max-height:94dvh;font:15px/1.55 system-ui}
+    dialog { scrollbar-width: thin; scrollbar-color: #53647e transparent; }
+    @supports selector(::-webkit-scrollbar) {
+      dialog { scrollbar-width: auto; scrollbar-color: auto; }
+      dialog::-webkit-scrollbar { width: 5px; height: 5px; }
+      dialog::-webkit-scrollbar-track { background: transparent; }
+      dialog::-webkit-scrollbar-button { display: none; }
+      dialog::-webkit-scrollbar-thumb { background: #53647e; border-radius: 10px; }
+      dialog::-webkit-scrollbar-thumb:hover { background: #839aca; }
+    }
     dialog::backdrop{background:#080b15dc}header{position:sticky;top:0;background:#191f30;padding:14px 18px;z-index:1}
     nav,section{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     strong{font-size:18px;margin-right:auto}small,summary{color:#a4b1ce}
@@ -119,6 +128,7 @@
     catch(e){get('status').textContent=e.message;}
     finally{busy=false;}
   }
+  let cloudVersion=0;
   function load(){
     return run(async()=>{
       if(local){
@@ -126,13 +136,23 @@
         if(!res.ok)throw Error('Cannot read local journal.');
         const data=await res.json(); cards=prepare(data.cards);return data.status;
       }
-      let since=0, all=[];
+      // Keep the last complete snapshot in memory; fetch only changed cards.
+      let since=cloudVersion;
+      const updates=new Map();
       while(true){
         const page=await rpc(since);
         if(!page.length)break;
-        all.push(...page);since=page.at(-1).version;
+        for(const card of page) updates.set(card.id,card);
+        since=page.at(-1).version;
+        if(page.length<250)break; // english.sql page size
       }
-      cards=prepare(all).sort((a,b)=>b.at.localeCompare(a.at));return 'Public · cloud';
+      if(updates.size){
+        const merged=new Map(cards.map(c=>[c.id,c]));
+        for(const card of prepare([...updates.values()])) merged.set(card.id,card);
+        cards=[...merged.values()].sort((a,b)=>b.at.localeCompare(a.at));
+        cloudVersion=since;
+      }
+      return 'Public · cloud';
     });
   }
   function toggle(c,field){
