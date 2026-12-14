@@ -7,7 +7,7 @@
   root.innerHTML = `
     <style>
     *{box-sizing:border-box}dialog{background:#111623;color:#e0e6f8;border:1px solid #34405a;
-    padding:0;border-radius:18px;width:min(850px,96vw);max-height:94dvh;font:15px/1.55 system-ui}
+    padding:0;border-radius:18px;width:min(850px,96vw);max-height:94vh;max-height:94dvh;font:15px/1.55 system-ui}
     dialog { scrollbar-width: thin; scrollbar-color: #53647e transparent; }
     @supports selector(::-webkit-scrollbar) {
       dialog { scrollbar-width: auto; scrollbar-color: auto; }
@@ -17,6 +17,9 @@
       dialog::-webkit-scrollbar-thumb { background: #53647e; border-radius: 10px; }
       dialog::-webkit-scrollbar-thumb:hover { background: #839aca; }
     }
+    dialog:not([open]){display:none}
+    dialog.fallback[open]{display:block;position:fixed;top:0;left:0;right:0;bottom:0;margin:auto;
+      z-index:2147483647;overflow:auto;overscroll-behavior:contain;box-shadow:0 0 0 100vmax #080b15dc}
     dialog::backdrop{background:#080b15dc}header{position:sticky;top:0;background:#191f30;padding:14px 18px;z-index:1}
     nav,section{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
     strong{font-size:18px;margin-right:auto}small,summary{color:#a4b1ce}
@@ -32,7 +35,7 @@
     .source{color:#bfcae0}
     .old{color:#ffa6ac}.new{color:#83e6bf}.note{color:#e5c793}
     #stats{color:#a5c8ff;margin:8px 0}#more{width:100%}
-    @media(max-width:550px){dialog{width:100vw;max-width:100vw;max-height:100dvh;border-radius:0;height:100dvh}
+    @media(max-width:550px){dialog{width:100vw;max-width:100vw;max-height:100vh;max-height:100dvh;border-radius:0;height:100vh;height:100dvh}
     header{position:static;padding:12px}input,select,button{font-size:14px}article nav{gap:5px}}
     </style>
     <dialog><header><nav><strong>English journal</strong><button id="reload">Refresh</button>
@@ -180,7 +183,7 @@
         const page=await rpc(since);
         if(!page.length)break;
         for(const card of page) updates.set(card.id,card);
-        since=page.at(-1).version;
+        since=page[page.length-1].version;
         if(page.length<250)break; // english.sql page size
       }
       if(updates.size){
@@ -207,8 +210,18 @@
   get('clear').onclick=()=>{filters.forEach(id=>get(id).value=id==='order'?'natural':'');limit=40;render();};
   get('more').onclick=()=>{limit+=40;render();};
   get('reload').onclick=load;
-  get('close').onclick=()=>dialog.close();
-  document.addEventListener('click',e=>{
-    if(e.target.closest('[data-english]')){dialog.showModal();load();}
+  const nativeDialog = typeof dialog.showModal === 'function';
+  if(!nativeDialog) dialog.classList.add('fallback');
+  get('close').onclick=()=>{
+    if(nativeDialog) dialog.close();
+    else dialog.removeAttribute('open');
+  };
+  function openJournal(){
+    if(nativeDialog) dialog.showModal();
+    else dialog.setAttribute('open','');
+    load();
+  }
+  document.querySelectorAll('[data-english]').forEach(button=>{
+    button.addEventListener('click',openJournal);
   });
 })();

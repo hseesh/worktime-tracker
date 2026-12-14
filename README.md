@@ -252,7 +252,7 @@ heuristic; no AI service is called. Repeated groups use normalized original text
    the generated data/english-setup.sql in Supabase SQL Editor (also for upgrades).
 2. Enable Supabase sync on the tracker. The PC uses data/english-pair.txt
    automatically for publishing new cards only. Never deploy the data folder.
-3. Serve web/mobile.html and web/english.js together. Tap EN. No login,
+3. Serve web/mobile.html alone. After editing web/english.js, regenerate the inline copy with `python web/embed_journal.py`. Tap EN. No login,
    pairing or secret is required. Anyone can read corrections and change
    favorite/learned flags. Full prompts stay local; corrections can contain
    sensitive snippets. The local /mobile view uses SQLite, not cloud data.
