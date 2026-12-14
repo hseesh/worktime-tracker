@@ -235,3 +235,24 @@ python -m unittest discover -s tests -v
 - 测试：`.venv\Scripts\python.exe -m unittest tests.test_execution_stats`。
 
 任务列表标题：Codex 优先使用本地 state_*.sqlite 的当前任务名（只读查询 id/name/title），旧版本回退到会话标题或 session_index.jsonl；无标题显示 Untitled task，不显示会话编号。标题解析不改变执行时长。
+
+## English journal
+
+Restart the tracker (tray → Quit, then start.bat). Open **English journal** on
+the dashboard or **EN** on /mobile. Every 90 seconds a background worker checks
+new Devin rows and changed Codex, WorkBuddy and DSH files. The first scan can
+take several minutes. Records are saved in data/english.db. Full user messages
+remain local. The journal recognizes English check headings and arrow pairs,
+not arbitrary free-form feedback. Categories and fallback Chinese tips are
+heuristic; no AI service is called. Repeated groups use normalized original text.
+
+### Public mobile journal
+
+1. Run `.venv\Scripts\python -m tracker.journal_sync` on the PC and execute
+   the generated data/english-setup.sql in Supabase SQL Editor (also for upgrades).
+2. Enable Supabase sync on the tracker. The PC uses data/english-pair.txt
+   automatically for publishing new cards only. Never deploy the data folder.
+3. Serve web/mobile.html and web/english.js together. Tap EN. No login,
+   pairing or secret is required. Anyone can read corrections and change
+   favorite/learned flags. Full prompts stay local; corrections can contain
+   sensitive snippets. The local /mobile view uses SQLite, not cloud data.

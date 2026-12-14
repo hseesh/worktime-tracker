@@ -11,6 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, List
 
+from tracker import journal_sync
 from flask import Flask, jsonify, send_file, request, Response
 from werkzeug.serving import make_server
 
@@ -180,6 +181,7 @@ class WebServer:
         # With keyword rules in place, a process-level tag sync would overwrite
         # correctly keyword-tagged records (e.g. ChatGPT→Indie for msedge.exe).
         # Tags are assigned correctly at recording time.
+        self._journal_stop = threading.Event()
         self._app = self._create_app()
 
     def _get_live_dashboard_cards(self):
@@ -291,6 +293,12 @@ class WebServer:
 
     def _create_app(self) -> Flask:
         app = Flask(__name__, static_folder=str(WEB_DIR))
+
+        journal_sync.register(app)
+
+        @app.get("/english.js")
+        def journal_script():
+            return send_file(WEB_DIR / "english.js", max_age=0)
 
         # ---- Serve index.html ----
         @app.route("/")
@@ -1312,9 +1320,13 @@ class WebServer:
             daemon=True,
         )
         self._thread.start()
+        self._journal_stop.clear()
+        threading.Thread(target=journal_sync.worker, args=(self._config, self._journal_stop),
+                         name="english-journal", daemon=True).start()
         logger.info("Web server listening on http://%s:%d", HOST, PORT)
 
     def stop(self):
+        self._journal_stop.set()
         if self._http_server:
             self._http_server.shutdown()
             self._http_server.server_close()

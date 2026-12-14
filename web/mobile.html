@@ -276,6 +276,7 @@ body {
 .exec-activity-chip b { color:var(--text); font-weight:550; font-variant-numeric:tabular-nums; }
 .exec-activity + .exec-footer { margin-top:0; }
 @media (max-width:700px) { .exec-activity-group { flex-direction:column; gap:5px; } .exec-activity-label { flex-basis:auto; } .exec-project-table { min-width:340px; } }
+@media(max-width:380px){.header-dot{display:none}.header-left,.header-actions{gap:4px}.date-input{width:118px}}
 </style>
 </head>
 <body>
@@ -285,6 +286,7 @@ body {
       <div class="header-left">
         <div class="header-dot"></div>
         <h1>WorkTime</h1>
+        <button class="btn-refresh" style="font-size:13px" data-english aria-label="English journal">EN</button>
       </div>
       <div class="header-actions">
         <input type="date" v-model="selectedDate" class="date-input" @change="loadAll" :max="todayStr">
@@ -974,5 +976,6 @@ var app = Vue.createApp({
 });
 app.mount('#app');
 </script>
+<script src="./english.js?v=public1"></script>
 </body>
 </html>

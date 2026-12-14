@@ -1,0 +1,157 @@
+// Shared by the Flask dashboard and the static mobile page.
+(() => {
+  const local = ['localhost','127.0.0.1'].includes(location.hostname) && location.port === '17891';
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = host.attachShadow({mode:'open'});
+  root.innerHTML = `
+    <style>
+    *{box-sizing:border-box}dialog{background:#111623;color:#e0e6f8;border:1px solid #34405a;
+    padding:0;border-radius:18px;width:min(850px,96vw);max-height:94dvh;font:15px/1.55 system-ui}
+    dialog::backdrop{background:#080b15dc}header{position:sticky;top:0;background:#191f30;padding:14px 18px;z-index:1}
+    nav,section{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    strong{font-size:18px;margin-right:auto}small,summary{color:#a4b1ce}
+    input,button,select{font:inherit;min-width:0;color:inherit;background:#252e44;border:1px solid #384763;
+    border-radius:9px;padding:6px 10px;color-scheme:dark}button,summary{cursor:pointer}
+    button:hover,button.on{color:#97caff;border-color:#7aa2f7}section{margin-top:12px}
+    input[type=search]{flex:1 1 160px}main{padding:0 16px 20px}
+    article{margin:12px 0;padding:15px;border-radius:13px;background:#1c2436;overflow-wrap:anywhere}
+    article small{margin-right:auto}p{margin:6px 0;white-space:pre-wrap}
+    .old{color:#ffa6ac}.new{color:#83e6bf}.note{color:#e5c793}
+    #stats{color:#a5c8ff;margin:8px 0}#more{width:100%}
+    @media(max-width:550px){dialog{width:100vw;max-width:100vw;max-height:100dvh;border-radius:0;height:100dvh}
+    header{position:static;padding:12px}input,select,button{font-size:14px}article nav{gap:5px}}
+    </style>
+    <dialog><header><nav><strong>English journal</strong><button id="reload">Refresh</button>
+    <button id="close" aria-label="Close">✕</button></nav>
+    <small id="status"></small><div id="stats"></div>
+    <section><input type="search" placeholder="Search corrections" id="q">
+    <select id="agent"><option value="">All agents</option><option>Codex</option><option>Devin</option>
+    <option>WorkBuddy</option><option>DSH</option></select>
+    <input type="date" id="date" aria-label="Date">
+    <select id="type"><option value="">All types</option><option>Capitalization</option><option>Punctuation</option>
+    <option>Grammar</option><option>Word choice</option><option>Spelling</option><option>Phrasing</option></select>
+    <select id="filter"><option value="">All checks</option><option>Favorites</option>
+    <option>Learned</option><option>To learn</option><option>Repeated</option></select>
+    <button id="clear">Reset</button></section></header>
+    <main><div id="count"></div><div id="list"></div><button id="more">Show more</button></main></dialog>`;
+  const get = id => root.getElementById(id);
+  const dialog = root.querySelector('dialog');
+  let cards = [], limit = 40, busy = false;
+  const filters = ['q','agent','date','filter','type'];
+  const day = d => [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+  const normalized = s => s.trim().toLowerCase().replace(/\s+/g,' ');
+  function hint(c) {
+    if(c.note) return c.note;
+    const a=normalized(c.original), b=normalized(c.correction);
+    if(a===b && c.original!==c.correction) return '注意英文大小写，尤其是句首、专有名词和缩写。';
+    if(/\bwant to \w+/.test(b)&&!/\bwant to\b/.test(a)) return '表示想做某事时，用 want to + 动词原形。';
+    if(/\bshould be \w+ed\b/.test(b)&&!/\bshould be\b/.test(a)) return '表示“应该被……”时，用 should be + 过去分词。';
+    if(/\bdoes\b/.test(b)&&!/\bdoes\b/.test(a)&&b.endsWith('?')) return '一般现在时疑问句中，第三人称单数主语常用 does，后接动词原形。';
+    if(category(c)==='Punctuation') return '对照两句的标点和空格。';
+    return '';
+  }
+  function category(c) {
+    const a=normalized(c.original), b=normalized(c.correction);
+    if(a===b) return 'Capitalization';
+    if(a.replace(/\W/g,'')===b.replace(/\W/g,'')) return 'Punctuation';
+    if(/spell|拼写/i.test(c.note)) return 'Spelling';
+    if(/word choice|用词/i.test(c.note)) return 'Word choice';
+    if(/grammar|语法|时态/i.test(c.note) || a.split(' ').length!==b.split(' ').length) return 'Grammar';
+    return 'Phrasing';
+  }
+  function add(parent,tag,text,cls='') {
+    const el=document.createElement(tag);
+    el.textContent=text; el.className=cls; parent.append(el); return el;
+  }
+  function prepare(cards){
+    return cards.map(c=>{
+      const match=c.correction.match(/^(.+?)\s+[（(]([^()（）]+)[）)]$/);
+      return !c.note && match ? {...c,correction:match[1],note:match[2]} : c;
+    });
+  }
+  function render() {
+    const today=new Date(), monday=new Date();
+    monday.setDate(today.getDate()-(today.getDay()+6)%7);
+    const counts=new Map();
+    for(const c of cards) {
+      const k=normalized(c.original);
+      counts.set(k,(counts.get(k)||0)+1);
+    }
+    const repeats=c=>counts.get(normalized(c.original));
+    get('stats').textContent='Today '+cards.filter(c=>c.at.startsWith(day(today))).length+
+      '   ·   This week '+cards.filter(c=>c.at>=day(monday)).length+'   ·   Total '+cards.length;
+    const [q,agent,date,filter,type]=filters.map(id=>get(id).value);
+    const results=cards.filter(c=>(!agent||agent===c.agent)&&c.at.startsWith(date)&&
+      (!type||category(c)===type)&&normalized([c.original,c.correction,c.note].join(' ')).includes(normalized(q))&&
+      (!filter||({'Favorites':c.favorite,'Learned':c.learned,'To learn':!c.learned,'Repeated':repeats(c)>1})[filter]));
+    if(filter==='Repeated') results.sort((a,b)=>repeats(b)-repeats(a));
+    get('count').textContent=results.length+' matches · types estimated';
+    const list=get('list'); list.replaceChildren();
+    for(const c of results.slice(0,limit)){
+      const card=add(list,'article',''), nav=add(card,'nav','');
+      add(nav,'small',c.agent+' · '+c.at.slice(0,16).replace('T',' ')+' · '+category(c)+(repeats(c)>1?' · ×'+repeats(c):''));
+      for(const field of ['favorite','learned']){
+        const btn=add(nav,'button',field==='favorite'?(c.favorite?'★':'☆'):(c.learned?'✓ Learned':'Mark learned'),c[field]?'on':'');
+        btn.title=field; btn.onclick=()=>toggle(c,field);
+      }
+      add(card,'p','−  '+c.original,'old'); add(card,'p','+  '+c.correction,'new');
+      const note=hint(c);
+      if(note) add(card,'p',note,'note');
+      if(local&&c.prompt){
+        const details=add(card,'details','');
+        add(details,'summary','Original message · local only'); add(details,'p',c.prompt);
+      }
+    }
+    get('more').hidden=results.length<=limit;
+  }
+  async function rpc(since,edits=[]) {
+    const res=await fetch(SUPABASE_URL+'/rest/v1/rpc/english_journal',{
+      method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},
+      body:JSON.stringify({since,edits})});
+    if(!res.ok){throw Error('Journal unavailable. Check Supabase setup.');}
+    return res.json();
+  }
+  async function run(action){
+    if(busy)return;
+    busy=true;get('status').textContent='Updating…';
+    try{get('status').textContent=await action();render();}
+    catch(e){get('status').textContent=e.message;}
+    finally{busy=false;}
+  }
+  function load(){
+    return run(async()=>{
+      if(local){
+        const res=await fetch('/api/english');
+        if(!res.ok)throw Error('Cannot read local journal.');
+        const data=await res.json(); cards=prepare(data.cards);return data.status;
+      }
+      let since=0, all=[];
+      while(true){
+        const page=await rpc(since);
+        if(!page.length)break;
+        all.push(...page);since=page.at(-1).version;
+      }
+      cards=prepare(all).sort((a,b)=>b.at.localeCompare(a.at));return 'Public · cloud';
+    });
+  }
+  function toggle(c,field){
+    run(async()=>{
+      const value=!c[field];
+      if(local){
+        const res=await fetch('/api/english',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({id:c.id,field,value})});
+        if(!res.ok)throw Error('Save failed. Refresh and retry.');
+      }else await rpc(c.version,[{id:c.id,[field]:Number(value)}]);
+      c[field]=Number(value);return local?'Saved locally':'Saved to cloud';
+    });
+  }
+  filters.forEach(id=>get(id).oninput=()=>{limit=40;render();});
+  get('clear').onclick=()=>{filters.forEach(id=>get(id).value='');limit=40;render();};
+  get('more').onclick=()=>{limit+=40;render();};
+  get('reload').onclick=load;
+  get('close').onclick=()=>dialog.close();
+  document.addEventListener('click',e=>{
+    if(e.target.closest('[data-english]')){dialog.showModal();load();}
+  });
+})();
